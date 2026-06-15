@@ -1,0 +1,56 @@
+# Saga Backup — sidecar compose file.
+#
+# This compose file adds the backup-runner container to an *already-running*
+# Saga stack.  It attaches to the external `saga_default` network so
+# the container can reach `postgres` and `minio` by their service names.
+#
+# Usage:
+#   # Start the scheduled backup runner (runs daily via supercronic):
+#   docker compose up -d
+#
+#   # Run a one-off archive immediately:
+#   docker compose run --rm backup-runner saga-backup archive --output-dir /backups
+#
+#   # Export documents in folder-hierarchy layout:
+#   docker compose run --rm backup-runner saga-backup export --output-dir /exports
+#
+#   # Verify an existing archive:
+#   docker compose run --rm backup-runner saga-backup verify /backups/saga_backup_…tar.gz
+#
+#   # Restore (stop api/worker first!):
+#   docker compose run --rm backup-runner saga-backup restore /backups/saga_backup_…tar.gz
+#
+# Environment:
+#   Copy .env.example to .env and fill in the values.
+#   The file must contain at least POSTGRES_PASSWORD, MINIO_ACCESS_KEY, MINIO_SECRET_KEY.
+
+name: saga-backup
+
+services:
+  backup-runner:
+    build: .
+    env_file: .env
+    networks:
+      - saga_default
+    volumes:
+      # Archive storage — mount a host path or dedicated Docker volume.
+      # NAS pulls from this location via rsync / robocopy.
+      - backup-store:/backups
+      - export-store:/exports
+    restart: unless-stopped
+    # healthcheck via supercronic's own log — no HTTP endpoint needed
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  # Must match the network name created by the Saga main stack.
+  # Default: <compose-project-name>_default = saga_default
+  saga_default:
+    external: true
+
+volumes:
+  backup-store:
+  export-store:

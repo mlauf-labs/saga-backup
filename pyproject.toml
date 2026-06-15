@@ -1,0 +1,101 @@
+[project]
+name = "saga-backup"
+version = "0.1.0"
+description = "Backup and restore tool for Saga: PostgreSQL dump + MinIO archive with folder-structure export."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Saga contributors" }]
+keywords = ["backup", "restore", "saga", "postgresql", "minio", "docker"]
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: System :: Archiving :: Backup",
+]
+
+dependencies = [
+    "click>=8.1",
+    "rich>=13.9",
+    "structlog>=24.4",
+    "asyncpg>=0.30",
+    "minio>=7.2",
+    "pydantic-settings>=2.5",
+]
+
+[project.scripts]
+saga-backup = "saga_backup.cli:main"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.7",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=5.0",
+    "pre-commit>=4.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/saga_backup"]
+
+# ---------------------------------------------------------------------------
+# Tooling
+# ---------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "C4", "SIM", "TC", "RUF", "ANN", "ASYNC"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ANN", "S101", "TC"]
+# CLI and restore use blocking subprocess/IO by design; broad exception in export is intentional.
+# TC001/TC003: Settings and Path are used at runtime; moving to TYPE_CHECKING breaks runtime usage.
+"src/saga_backup/cli.py"      = ["ASYNC240", "TC001", "TC003"]
+"src/saga_backup/archive.py"  = ["ASYNC240", "TC001", "TC003"]
+"src/saga_backup/restore.py"  = ["ASYNC240", "TC001", "TC003"]
+"src/saga_backup/export.py"   = ["ASYNC240", "BLE001", "TC001", "TC003"]
+"src/saga_backup/manifest.py" = ["TC003"]
+
+[tool.ruff.lint.flake8-type-checking]
+runtime-evaluated-base-classes = ["pydantic.BaseModel", "pydantic_settings.BaseSettings"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+disallow_any_generics = true
+show_error_codes = true
+files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["asyncpg.*", "minio.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --cov=saga_backup --cov-report=term-missing"
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.coverage.run]
+source = ["saga_backup"]
+omit = [
+    "*/__main__.py",
+    # These modules require live PostgreSQL + MinIO connections and are covered
+    # by integration tests only (not run in CI without service containers).
+    "*/archive.py",
+    "*/export.py",
+    "*/restore.py",
+]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
