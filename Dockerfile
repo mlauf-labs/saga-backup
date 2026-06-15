@@ -12,7 +12,11 @@
 # Override CMD to run one-off commands:
 #   docker compose run --rm backup-runner saga-backup archive --output-dir /backups
 
-FROM python:3.12-slim
+# Pinned to the Debian 12 "bookworm" variant: the PGDG apt repo line below targets
+# `bookworm-pgdg`, and the floating `python:3.12-slim` tag has since moved to Debian 13
+# "trixie", which broke `apt-get install postgresql-client-16`. Pinning keeps the base and
+# the PGDG suite in sync and makes the image reproducible.
+FROM python:3.12-slim-bookworm
 
 # ── System packages ───────────────────────────────────────────────────────────
 # Install PostgreSQL 16 client tools from the official PGDG apt repository.
@@ -49,6 +53,8 @@ COPY uv.lock* ./
 RUN uv sync --no-dev --no-install-project
 
 COPY src ./src
+# README.md is referenced by pyproject ([project].readme); uv needs it to build the project.
+COPY README.md ./README.md
 RUN uv sync --no-dev
 
 COPY cron/crontab /app/cron/crontab
