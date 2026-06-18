@@ -36,10 +36,22 @@ async def _get_document_count(dsn: str) -> int:
         await conn.close()
 
 
+def _pg_dump_command(dsn: str, output_file: Path) -> list[str]:
+    """Build the ``pg_dump`` argv.
+
+    A **whole-database** custom-format dump — deliberately no ``-t``/``--table`` or
+    ``-n``/``--schema`` restriction — so every table is captured, including the timeline
+    ``events`` table (saga-core migration 0004) and any future tables. ``pg_restore``
+    restores them verbatim, so the audit/content timeline survives a backup→restore cycle
+    with no extra work here. Do not add table/schema filters.
+    """
+    return ["pg_dump", "--format=custom", f"--file={output_file}", dsn]
+
+
 def _run_pg_dump(dsn: str, output_file: Path) -> None:
     """Run ``pg_dump --format=custom`` and write to *output_file*."""
     result = subprocess.run(
-        ["pg_dump", "--format=custom", f"--file={output_file}", dsn],
+        _pg_dump_command(dsn, output_file),
         capture_output=True,
         text=True,
         check=False,
