@@ -107,6 +107,17 @@ saga_backup_<store>_YYYYMMDD_HHMMSS.tar.gz
     └── manifest.json          # SHA-256 checksums, Alembic revision, document count
 ```
 
+`postgres.dump` is a **whole-database** dump (no table filter), so it captures *every*
+table — including the timeline **`events`** table (audit + content/timeline) added in
+saga-core — and `restore` brings them all back verbatim. No timeline-specific handling is
+needed here.
+
+> **OKF export vs. this tool.** SAGA's OKF interchange (`GET /export/okf` / `POST /import/okf`)
+> lives in **saga-core** (over the REST API). It is *complementary* to this tool — the binary
+> `archive`/`restore` path and the human-readable `export` command remain the canonical backup
+> mechanism (direct DB/MinIO access, no re-analysis on restore). `export.py`'s SQL stays in sync
+> with the current saga-core schema; the `events` table is additive and does not affect it.
+
 ---
 
 ## Restore
